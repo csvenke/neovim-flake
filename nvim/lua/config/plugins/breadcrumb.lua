@@ -161,20 +161,33 @@ end
 local function setup(opts)
   local group = vim.api.nvim_create_augroup("user-breadcrumbs-hooks", { clear = true })
 
-  vim.api.nvim_create_autocmd({
+  local function schedule_update()
+    vim.schedule(function()
+      update_all_breadcrumbs(opts)
+    end)
+  end
+
+  local events = {
     "BufEnter",
     "BufWinEnter",
     "WinEnter",
     "DirChanged",
-    "BufModifiedSet",
     "ColorScheme",
-  }, {
+  }
+
+  if vim.fn.exists("##BufModifiedSet") == 1 then
+    table.insert(events, "BufModifiedSet")
+  else
+    vim.api.nvim_create_autocmd("OptionSet", {
+      group = group,
+      pattern = "modified",
+      callback = schedule_update,
+    })
+  end
+
+  vim.api.nvim_create_autocmd(events, {
     group = group,
-    callback = function()
-      vim.schedule(function()
-        update_all_breadcrumbs(opts)
-      end)
-    end,
+    callback = schedule_update,
   })
 
   vim.schedule(function()

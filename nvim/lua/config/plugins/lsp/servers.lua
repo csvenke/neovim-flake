@@ -150,6 +150,13 @@ local servers = {
   --- https://github.com/neovim/nvim-lspconfig/blob/master/lsp/gleam.lua
   gleam = {},
 
+  --- https://github.com/anomalyco/blood
+  blood = {
+    cmd = { "blood", "lsp" },
+    filetypes = { "blood" },
+    root_markers = { "workspace.blood", "package.blood", ".git" },
+  },
+
   --- https://github.com/neovim/nvim-lspconfig/blob/master/lsp/gopls.lua
   gopls = {
     settings = {

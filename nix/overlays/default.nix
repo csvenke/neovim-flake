@@ -14,5 +14,7 @@ in
 
   kotlin-lsp = prev.callPackage ./kotlin-lsp/package.nix { };
 
+  blood = prev.callPackage ./blood/package.nix { };
+
   gleam = prev.gleam.overrideAttrs { doCheck = false; };
 }

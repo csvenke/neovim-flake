@@ -1,0 +1,12 @@
+fn greet() -> u64 {
+    42
+}
+
+pub fn main() -> u8 {
+    let value = greet()
+    if value == 42 {
+        0
+    } else {
+        1
+    }
+}

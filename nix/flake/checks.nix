@@ -140,6 +140,13 @@
           spec = "lsp_gleam.lua";
         };
 
+        "lsp-integration-blood" = runIntegrationTest {
+          name = "lsp-integration-blood";
+          fixture = "blood/basic";
+          openFile = "main.blood";
+          spec = "lsp_blood.lua";
+        };
+
         "lsp-integration-typescript-ts-ls" = runIntegrationTest {
           name = "lsp-integration-typescript-ts-ls";
           fixture = "typescript/basic";

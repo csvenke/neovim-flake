@@ -104,6 +104,9 @@ with pkgs;
   ### Kotlin ###
   kotlin-lsp
 
+  ### Blood ###
+  blood
+
   ### Database ###
   sqlcmd
 ]

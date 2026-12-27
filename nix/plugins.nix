@@ -80,6 +80,7 @@ with pkgs.vimPlugins;
 
   # treesitter.lua
   nvim-treesitter.withAllGrammars
+  blood-nvim
   tree-sitter-blood
   nvim-treesitter-context
   nvim-ts-autotag

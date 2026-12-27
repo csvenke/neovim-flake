@@ -29,9 +29,8 @@ stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
 
-    mkdir -p $out/parser $out/queries/blood
+    mkdir -p $out/parser
     ln -s ${grammar}/parser $out/parser/blood.so
-    cp ${src}/queries/highlights.scm $out/queries/blood/highlights.scm
 
     runHook postInstall
   '';

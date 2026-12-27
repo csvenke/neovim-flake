@@ -154,7 +154,7 @@ local servers = {
   blood = {
     cmd = { "blood", "lsp" },
     filetypes = { "blood" },
-    root_markers = { "workspace.blood", "package.blood", ".git" },
+    root_markers = { { "workspace.blood" }, { "package.blood" }, ".git" },
   },
 
   --- https://github.com/neovim/nvim-lspconfig/blob/master/lsp/gopls.lua

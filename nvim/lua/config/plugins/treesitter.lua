@@ -1,6 +1,7 @@
 require("nvim-ts-autotag").setup({})
 
 local indent_exclude = {
+  "blood",
   "cs",
 }
 

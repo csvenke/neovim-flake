@@ -10,7 +10,7 @@
 
 let
   stdenv = clangStdenv;
-  version = "0.0.19";
+  version = "0.0.25";
 
   platformUrls = {
     x86_64-linux = "https://github.com/anomalyco/blood/releases/download/v${version}/blood-${version}-linux-x86_64.tar.gz";
@@ -19,21 +19,21 @@ let
   };
 
   platformHashes = {
-    x86_64-linux = "sha256-HtnBoi8mpd4EkBoM0qxOXchvx03BFRIx0wzAH4ihucg=";
-    aarch64-linux = "sha256-JI0XnE1CwjigWrhQi13iye4yeCKQUyJ06AVjk+RtHpA=";
-    aarch64-darwin = "sha256-fLtV2uWdciTi0fscaiBKTTYBBcJY96ig5GNjfO2SISg=";
+    x86_64-linux = "sha256-DF6Qh37aKhdFANvgLzezWwxedxp+YJGbPrQstRf9foQ=";
+    aarch64-linux = "sha256-aKDdCfQ4buijnEEghX4BX8lK+hgwypg0G7eg+ylLIkk=";
+    aarch64-darwin = "sha256-1IDxPIBaEagpKX/V3MnLDO9x+8u6yuh3Jd0+2qvb5WY=";
   };
 
   # On Linux, autoPatchelfHook modifies the ELF binary, which invalidates the
   # prebuilt std-store's K2 seal (bound to the exact compiler binary bytes).
   # Re-seal std-store against the patched binary in postFixup from the matching
-  # v0.0.19 std/ source.
+  # std/ source.
   stdSrc = fetchFromGitHub {
     owner = "anomalyco";
     repo = "blood";
     tag = "v${version}";
     sparseCheckout = [ "std" ];
-    hash = "sha256-eTpMvQESLK0i12r3CCGjDv2RTn+emBRB0a9Va6+rg5s=";
+    hash = "sha256-nYJVrBgByW6ow7TmALKWfn27sSgode4dX+6LauFA8zU=";
   };
 in
 

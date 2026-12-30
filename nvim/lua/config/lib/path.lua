@@ -18,17 +18,4 @@ function M.is_file(file)
   return file_stat ~= nil and file_stat.type == "file"
 end
 
----@param from string
----@param to string
-function M.copy_directory(from, to)
-  if not M.is_directory(from) then
-    return
-  end
-  if not M.is_directory(to) then
-    return
-  end
-
-  vim.system({ "cp", "-r", vim.fs.joinpath(from, "."), to }):wait()
-end
-
 return M

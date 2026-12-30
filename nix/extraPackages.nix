@@ -3,6 +3,7 @@
   lib,
   stdenv,
   nib,
+  sap,
 }:
 
 with pkgs;
@@ -28,6 +29,7 @@ with pkgs;
 
   ### Git ###
   git
+  sap
 
   ### Lsp ###
   libfaketime

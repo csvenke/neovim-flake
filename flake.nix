@@ -17,6 +17,11 @@
       url = "github:manic-systems/nib";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    bloodcraft = {
+      url = "github:csvenke/bloodcraft";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "flake-parts";
+    };
   };
 
   outputs =
@@ -49,6 +54,7 @@
           plugins = callPackage ./nix/plugins.nix { };
           extraPackages = callPackage ./nix/extraPackages.nix {
             nib = inputs.nib.packages.${system}.default;
+            sap = inputs.bloodcraft.packages.${system}.sap;
           };
           neovim = callPackage ./nix/neovim.nix {
             nvimConfig = ./nvim;

@@ -10,7 +10,7 @@
 
 let
   stdenv = clangStdenv;
-  version = "0.0.25";
+  version = "0.0.28";
 
   platformUrls = {
     x86_64-linux = "https://github.com/anomalyco/blood/releases/download/v${version}/blood-${version}-linux-x86_64.tar.gz";
@@ -19,9 +19,9 @@ let
   };
 
   platformHashes = {
-    x86_64-linux = "sha256-DF6Qh37aKhdFANvgLzezWwxedxp+YJGbPrQstRf9foQ=";
-    aarch64-linux = "sha256-aKDdCfQ4buijnEEghX4BX8lK+hgwypg0G7eg+ylLIkk=";
-    aarch64-darwin = "sha256-1IDxPIBaEagpKX/V3MnLDO9x+8u6yuh3Jd0+2qvb5WY=";
+    x86_64-linux = "sha256-ZyL0jsBAcBdZXAU5aCB3EyOFYHcQ8WV+N2aISmSDNls=";
+    aarch64-linux = "sha256-ZXYQ82osCwQUimUfLxMI9Y7zBOEfKZGkt+CtIgfbG84=";
+    aarch64-darwin = "sha256-ZwN/SxPW6OrP2fMg2sKgL59v45MmO+0G0CuigdstnuE=";
   };
 
   # On Linux, autoPatchelfHook modifies the ELF binary, which invalidates the
@@ -33,7 +33,7 @@ let
     repo = "blood";
     tag = "v${version}";
     sparseCheckout = [ "std" ];
-    hash = "sha256-nYJVrBgByW6ow7TmALKWfn27sSgode4dX+6LauFA8zU=";
+    hash = "sha256-pEkxR4grMXQtQPjlmE9ysDDjdR/7PvEcrczt1Jnh6uo=";
   };
 in
 

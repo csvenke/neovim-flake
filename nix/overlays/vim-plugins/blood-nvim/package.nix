@@ -5,14 +5,14 @@
 
 vimUtils.buildVimPlugin rec {
   pname = "blood-nvim";
-  version = "0.0.25";
+  version = "0.0.28";
 
   src = fetchFromGitHub {
     owner = "anomalyco";
     repo = "blood";
     tag = "v${version}";
     sparseCheckout = [ "editors/nvim" ];
-    hash = "sha256-G7l7mulouhUEioJEMa9VTh1JCodhehrh+ZzU5tu7hdE=";
+    hash = "sha256-CbWmylMNdQ+GFmjPi9e5JO2yxWV+Az/yPabNBqqdPPc=";
   };
 
   sourceRoot = "${src.name}/editors/nvim";

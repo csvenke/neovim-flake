@@ -2,6 +2,7 @@
   pkgs,
   lib,
   stdenv,
+  nib,
 }:
 
 with pkgs;
@@ -36,7 +37,7 @@ with pkgs;
   stylua
 
   ### Nix ###
-  nixd
+  nib
   nixfmt
 
   ### Bash ###

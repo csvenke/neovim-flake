@@ -7,9 +7,14 @@
     nix-gen-luarc-json = {
       url = "github:mrcjkb/nix-gen-luarc-json";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "flake-parts";
     };
     treefmt-nix = {
       url = "github:numtide/treefmt-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    nib = {
+      url = "github:manic-systems/nib";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -42,7 +47,9 @@
           inherit (pkgs) callPackage;
 
           plugins = callPackage ./nix/plugins.nix { };
-          extraPackages = callPackage ./nix/extraPackages.nix { };
+          extraPackages = callPackage ./nix/extraPackages.nix {
+            nib = inputs.nib.packages.${system}.default;
+          };
           neovim = callPackage ./nix/neovim.nix {
             nvimConfig = ./nvim;
             inherit plugins extraPackages;

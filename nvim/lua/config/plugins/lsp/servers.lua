@@ -1,30 +1,10 @@
 --- @type table<string, vim.lsp.Config>
 local servers = {
-  --- https://github.com/neovim/nvim-lspconfig/blob/master/lsp/nixd.lua
-  nixd = {
-    settings = {
-      nixd = {
-        nixpkgs = {
-          expr = "import <nixpkgs> { }",
-        },
-        formatting = {
-          command = { "nixfmt" },
-        },
-      },
-    },
-    on_attach = function(client)
-      local no_flake = vim.fn.findfile("flake.nix", vim.fn.getcwd()) == ""
-
-      if no_flake then
-        return
-      end
-
-      ---@diagnostic disable-next-line: undefined-field
-      client.config.settings.nixd.nixpkgs.expr = "import (builtins.getFlake (toString ./.)).inputs.nixpkgs {}"
-      client:notify("workspace/didChangeConfiguration", {
-        settings = client.config.settings,
-      })
-    end,
+  --- https://github.com/manic-systems/nib
+  nib = {
+    cmd = { "nib", "lsp" },
+    filetypes = { "nix" },
+    root_markers = { ".nib.toml", ".nib", "flake.nix", ".git" },
   },
 
   --- https://github.com/neovim/nvim-lspconfig/blob/master/lsp/lua_ls.lua

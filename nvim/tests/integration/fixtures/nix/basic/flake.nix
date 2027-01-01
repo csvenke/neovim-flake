@@ -1,5 +1,5 @@
 {
-  description = "nixd integration fixture";
+  description = "nib integration fixture";
 
   outputs =
     { self }:

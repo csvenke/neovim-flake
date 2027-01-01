@@ -93,8 +93,8 @@
           spec = "lsp_lua.lua";
         };
 
-        "lsp-integration-nix-nixd" = runIntegrationTest {
-          name = "lsp-integration-nix-nixd";
+        "lsp-integration-nix-nib" = runIntegrationTest {
+          name = "lsp-integration-nix-nib";
           fixture = "nix/basic";
           openFile = "default.nix";
           spec = "lsp_nix.lua";

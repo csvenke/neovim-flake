@@ -1,5 +1,5 @@
 let
-  greeting = "Hello from nixd";
+  greeting = "Hello from nib";
 in
 {
   message = greeting;

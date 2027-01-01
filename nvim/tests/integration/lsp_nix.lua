@@ -6,14 +6,14 @@ local runner = require("integration_test.lsp_runner")
 runner.define({
   describe = "Nix integration test",
   it = "attaches and resolves local definitions inside a flake workspace",
-  client_name = "nixd",
+  client_name = "nib",
   timeout_ms = 30000,
   request_timeout_ms = 2000,
   probes = {
     {
       type = "attach",
       assert = function(client)
-        assert.are.equal("nixd", client.name)
+        assert.are.equal("nib", client.name)
       end,
     },
     {

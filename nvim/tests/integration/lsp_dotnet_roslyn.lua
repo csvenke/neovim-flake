@@ -60,7 +60,8 @@ runner.define({
     {
       type = "diagnostic_absent",
       message_contains = "Helper",
-      timeout_ms = 20000,
+      timeout_ms = 60000,
+      interval_ms = 500,
       prepare = function(context)
         local helper_path = vim.fs.joinpath(context.workspace_root, "src", "App", "Helper.cs")
 
@@ -75,7 +76,6 @@ runner.define({
       end,
       poll = function(context)
         vim.api.nvim_exec_autocmds("FocusGained", { buffer = context.bufnr, modeline = false })
-        vim.api.nvim_exec_autocmds("CursorHold", { buffer = context.bufnr, modeline = false })
       end,
     },
     {

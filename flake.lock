@@ -1,5 +1,28 @@
 {
   "nodes": {
+    "bloodcraft": {
+      "inputs": {
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798827407,
+        "narHash": "sha256-7ijqly97HTWdqGj8gsqq4lWnE7EY8qa06cbBO8Fy7B0=",
+        "owner": "csvenke",
+        "repo": "bloodcraft",
+        "rev": "c91bb7f2fd08293b2fb0b42d4cdd09305934c24d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "csvenke",
+        "repo": "bloodcraft",
+        "type": "github"
+      }
+    },
     "fenix": {
       "inputs": {
         "nixpkgs": [
@@ -213,6 +236,7 @@
     },
     "root": {
       "inputs": {
+        "bloodcraft": "bloodcraft",
         "flake-parts": "flake-parts",
         "nib": "nib",
         "nix-gen-luarc-json": "nix-gen-luarc-json",

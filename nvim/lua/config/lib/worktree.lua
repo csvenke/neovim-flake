@@ -12,6 +12,17 @@ local icons = require("config.lib.icons")
 ---@field locked? boolean
 ---@field prunable? boolean
 
+---@class SapWorktreeEntry
+---@field path? string
+---@field head? string
+---@field branch? string|vim.NIL
+---@field bare? boolean
+---@field detached? boolean
+---@field locked? boolean
+---@field lock_reason? string|vim.NIL
+---@field prunable? boolean
+---@field prunable_reason? string|vim.NIL
+
 ---@class Worktree
 ---@field name string
 ---@field path string
@@ -28,6 +39,15 @@ local icons = require("config.lib.icons")
 
 local Worktree = {}
 Worktree.__index = Worktree
+
+---@param value unknown
+---@return string?
+local function nullable_string(value)
+  if type(value) ~= "string" or value == "" then
+    return nil
+  end
+  return value
+end
 
 ---@param args WorktreeArgs
 ---@return Worktree
@@ -48,43 +68,29 @@ function Worktree.new(args)
   return self
 end
 
----@param entry string
+---@param entry SapWorktreeEntry
 ---@return Worktree
-function Worktree.from_entry(entry)
-  local path = entry:match("worktree ([^\n]+)")
+function Worktree.from_sap(entry)
+  local worktree_path = nullable_string(entry.path)
   local name = nil
-  if path then
-    name = path:match("([^/]+)$") or "unknown"
+  if worktree_path then
+    name = worktree_path:match("([^/]+)$") or "unknown"
   end
 
-  local head = entry:match("HEAD ([^\n]+)")
-  local sha = nil
-  local short_sha = nil
-  if head then
-    sha = head
-    short_sha = head:sub(1, 7)
-  end
-
-  local branch = entry:match("branch ([^\n]+)")
-  if branch then
-    branch = branch:match("refs/heads/(.+)") or branch
-  end
-
-  ---@param flag string
-  local function has_flag(flag)
-    return entry:find(flag) ~= nil
-  end
+  local head = nullable_string(entry.head)
+  local short_sha = head and head:sub(1, 7) or nil
+  local branch = nullable_string(entry.branch)
 
   return Worktree.new({
     name = name,
-    path = path,
-    sha = sha,
+    path = worktree_path,
+    sha = head,
     short_sha = short_sha,
     branch = branch,
-    bare = has_flag("bare"),
-    detached = has_flag("detached"),
-    locked = has_flag("locked"),
-    prunable = has_flag("prunable"),
+    bare = entry.bare == true,
+    detached = entry.detached == true,
+    locked = entry.locked == true,
+    prunable = entry.prunable == true,
   })
 end
 

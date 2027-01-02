@@ -1,4 +1,3 @@
-local direnv = require("config.lib.direnv")
 local icons = require("config.lib.icons")
 local notify = require("config.lib.notify")
 local path = require("config.lib.path")
@@ -8,14 +7,12 @@ local workspace = require("config.runtime.workspace")
 local NOTIFY_TITLE = "Git worktree"
 local notify_once = notify.with_title(NOTIFY_TITLE)
 
---- @param worktree_path string
---- @param bare_worktree_path string
-local function initialize_and_switch_to_worktree(worktree_path, bare_worktree_path)
-  path.copy_directory(bare_worktree_path .. "/.shared", worktree_path)
-  direnv.allow_if_available(worktree_path)
+---@param worktree_path string
+---@param sap_root string
+local function initialize_and_switch_to_worktree(worktree_path, sap_root)
   workspace.change_current_directory(worktree_path)
 
-  local hook_script = vim.fs.joinpath(bare_worktree_path, ".hooks", "after-worktree-add.sh")
+  local hook_script = vim.fs.joinpath(sap_root, ".hooks", "after-worktree-add.sh")
 
   if not path.is_file(hook_script) then
     return
@@ -56,34 +53,41 @@ local function switch_worktree()
 end
 
 local function add_worktree()
-  local worktrees = git.worktree_list()
-  local bare_worktree = git.get_bare_worktree(worktrees)
+  local sap_root, root_err = git.sap_root()
 
-  if not bare_worktree then
-    notify_once("No bare worktree found")
+  if not sap_root then
+    notify_once(root_err or "No bare worktree found")
     return
   end
 
-  --- @class WorktreeItem
-  --- @field kind string
-  --- @field label string
-  --- @field branch? string
+  ---@class WorktreeItem
+  ---@field kind string
+  ---@field label string
+  ---@field branch? string
 
-  --- @type WorktreeItem[]
+  ---@type WorktreeItem[]
   local items = {
     { kind = "detached", label = "Detached" },
     { kind = "new", label = "New branch..." },
   }
 
-  for _, branch in ipairs(git.remote_only_branches(worktrees)) do
+  local fetch_progress = notify.progress(NOTIFY_TITLE, "Fetching branches...")
+  local branches, branches_err = git.branches()
+  if branches_err then
+    fetch_progress.fail(branches_err)
+  else
+    fetch_progress.done()
+  end
+
+  for _, branch in ipairs(branches.remote_branches) do
     table.insert(items, { kind = "remote", branch = branch, label = branch .. " (remote)" })
   end
 
-  for _, branch in ipairs(git.local_branches(worktrees)) do
+  for _, branch in ipairs(branches.local_branches) do
     table.insert(items, { kind = "local", branch = branch, label = branch })
   end
 
-  --- @param item WorktreeItem
+  ---@param item WorktreeItem
   local function format_item(item)
     if item.kind == "detached" or item.kind == "new" then
       return icons.branch_new .. "  " .. item.label
@@ -106,8 +110,7 @@ local function add_worktree()
     local err
 
     if choice.kind == "detached" then
-      local worktree_path = git.random_worktree_name(bare_worktree.path)
-      new_worktree, err = git.worktree_add_detached(bare_worktree.path, worktree_path)
+      new_worktree, err = git.worktree_add_detached()
     elseif choice.kind == "new" then
       vim.ui.input({
         prompt = "New branch: ",
@@ -117,15 +120,14 @@ local function add_worktree()
           return
         end
 
-        local worktree_path = branch:match("([^/]+)$")
-        local created_worktree, created_err = git.worktree_add(bare_worktree.path, worktree_path, branch)
+        local created_worktree, created_err = git.worktree_add_new(branch)
 
         if not created_worktree then
           progress.fail(created_err --[[@as string]])
           return
         end
 
-        initialize_and_switch_to_worktree(created_worktree, bare_worktree.path)
+        initialize_and_switch_to_worktree(created_worktree, sap_root)
 
         progress.done()
       end)
@@ -138,8 +140,7 @@ local function add_worktree()
         return
       end
 
-      local worktree_path = branch:match("([^/]+)$")
-      new_worktree, err = git.worktree_add(bare_worktree.path, worktree_path, branch)
+      new_worktree, err = git.worktree_add_existing(branch)
     end
 
     if not new_worktree then
@@ -147,7 +148,7 @@ local function add_worktree()
       return
     end
 
-    initialize_and_switch_to_worktree(new_worktree, bare_worktree.path)
+    initialize_and_switch_to_worktree(new_worktree, sap_root)
 
     progress.done()
   end)
@@ -170,7 +171,7 @@ local function assign_branch()
 
     local progress = notify.progress(NOTIFY_TITLE, "Assigning branch...")
 
-    local _, err = git.worktree_assign_branch(worktree.path, branch)
+    local _, err = git.worktree_assign_branch(branch, worktree.path)
 
     if err then
       progress.fail(err)

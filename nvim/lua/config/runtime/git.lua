@@ -2,270 +2,93 @@ local path = require("config.lib.path")
 local Worktree = require("config.lib.worktree")
 local workspace = require("config.runtime.workspace")
 
--- Git worktree/runtime orchestration and editor-facing flows.
+-- Thin Neovim runtime adapter over `sap` for bare-worktree repositories,
+-- plus standard git worktree detection for non-sap callers (e.g. Telescope).
 local M = {}
 
 ---@return boolean
-local function ensure_git()
-  return vim.fn.executable("git") == 1
+local function ensure_sap()
+  return vim.fn.executable("sap") == 1
 end
 
----@param cwd string
----@param worktree_path string
+---@param args string[]
+---@param opts? vim.SystemOpts
+---@return vim.SystemCompleted?, string?
+local function run_sap(args, opts)
+  if not ensure_sap() then
+    return nil, "sap not available"
+  end
+
+  local cmd = { "sap" }
+  vim.list_extend(cmd, args)
+  local sys_opts = vim.tbl_extend("force", { text = true }, opts or {})
+  return vim.system(cmd, sys_opts):wait(), nil
+end
+
+---@param result vim.SystemCompleted
+---@param fallback string
 ---@return string
-local function resolve_worktree_path(cwd, worktree_path)
-  if worktree_path:sub(1, 1) == "/" then
-    return worktree_path
+local function extract_error(result, fallback)
+  local stderr = vim.trim(result.stderr or "")
+  if stderr ~= "" then
+    return stderr
   end
 
-  return vim.fs.joinpath(cwd, worktree_path)
+  local stdout = vim.trim(result.stdout or "")
+  if stdout ~= "" then
+    return stdout
+  end
+
+  return fallback
 end
 
-local adjectives = {
-  "amber",
-  "brisk",
-  "calm",
-  "daring",
-  "eager",
-  "faint",
-  "gentle",
-  "hidden",
-  "ivory",
-  "jolly",
-  "kind",
-  "lively",
-  "mellow",
-  "nimble",
-  "odd",
-  "proud",
-  "quiet",
-  "rosy",
-  "swift",
-  "tidy",
-  "vivid",
-  "witty",
-  "young",
-  "zesty",
-}
-
-local nouns = {
-  "anchor",
-  "breeze",
-  "canyon",
-  "drift",
-  "ember",
-  "forest",
-  "grove",
-  "harbor",
-  "island",
-  "jewel",
-  "meadow",
-  "needle",
-  "orbit",
-  "pillar",
-  "quartz",
-  "river",
-  "signal",
-  "trail",
-  "valley",
-  "wave",
-  "willow",
-  "yonder",
-  "zephyr",
-  "harvest",
-}
-
----@param cwd string
----@return string?
-function M.get_default_branch(cwd)
-  if not ensure_git() then
-    return nil
+---@param value unknown
+---@param label string
+---@return string?, string?
+local function validate_arg(value, label)
+  if type(value) ~= "string" then
+    return nil, "Invalid " .. label
   end
 
-  local result = vim.system({ "git", "symbolic-ref", "refs/remotes/origin/HEAD" }, { cwd = cwd }):wait()
-
-  if result.code == 0 and result.stdout then
-    local branch = result.stdout:gsub("^refs/remotes/origin/", ""):gsub("%s+$", "")
-    if branch ~= "" then
-      return branch
-    end
+  local trimmed = vim.trim(value)
+  if trimmed == "" or trimmed:sub(1, 1) == "-" then
+    return nil, "Invalid " .. label
   end
 
-  result = vim.system({ "git", "remote", "show", "origin" }, { cwd = cwd }):wait()
-
-  if result.code == 0 and result.stdout then
-    local branch = result.stdout:match("HEAD branch: ([^\n]+)")
-    if branch then
-      return branch
-    end
-  end
-
-  return nil
+  return trimmed, nil
 end
 
----@param cwd string
----@param branch string
-function M.remote_branch_exists(cwd, branch)
-  if not ensure_git() then
-    return false
-  end
-
-  local result = vim.system({ "git", "ls-remote", "--heads", "origin", branch }, { cwd = cwd }):wait()
-  return result.code == 0 and result.stdout ~= nil and result.stdout ~= ""
-end
-
----@param worktrees Worktree[]
----@return string[]
-function M.local_branches(worktrees)
-  if not ensure_git() then
-    return {}
-  end
-
-  local checked_out = {}
-  for _, worktree in ipairs(worktrees or {}) do
-    if worktree.branch then
-      checked_out[worktree.branch] = true
-    end
-  end
-
-  local result = vim.system({ "git", "branch", "--format=%(refname:short)" }, { text = true }):wait()
-  if result.code ~= 0 or not result.stdout then
-    return {}
-  end
-
-  local branches = {}
-  for branch in result.stdout:gmatch("([^\n]+)") do
-    branch = branch:gsub("^%*%s+", ""):gsub("^%s+", ""):gsub("%s+$", "")
-    if branch ~= "" and not checked_out[branch] then
-      table.insert(branches, branch)
-    end
-  end
-
-  return branches
-end
-
----@param worktrees? Worktree[]
----@return string[]
-function M.remote_only_branches(worktrees)
-  if not ensure_git() then
-    return {}
-  end
-
-  local locals = {}
-  for _, branch in ipairs(M.local_branches(worktrees or M.worktree_list())) do
-    locals[branch] = true
-  end
-
-  local result = vim.system({ "git", "branch", "-r" }, { text = true }):wait()
-  if result.code ~= 0 or not result.stdout then
-    return {}
-  end
-
-  local branches = {}
-  for line in result.stdout:gmatch("([^\n]+)") do
-    local branch = line:gsub("^%s+", ""):gsub("%s+$", "")
-    branch = branch:gsub("^origin/HEAD%s+%-%>%s+", "")
-    branch = branch:gsub("^origin/", "")
-    if branch ~= "" and branch ~= "HEAD" and not line:find("%-%>") and not locals[branch] then
-      table.insert(branches, branch)
-    end
-  end
-
-  return branches
-end
-
----@param bare_path string
----@return string
-function M.random_worktree_name(bare_path)
-  if not ensure_git() then
-    return ""
-  end
-
-  math.randomseed(vim.uv.hrtime() % 2147483647)
-
-  while true do
-    local name = string.format("%s-%s", adjectives[math.random(#adjectives)], nouns[math.random(#nouns)])
-    if not path.is_directory(vim.fs.joinpath(bare_path, name)) then
-      return name
-    end
-  end
-end
-
----@param cwd string
----@param worktree_path string
-function M.worktree_add_detached(cwd, worktree_path)
-  if not ensure_git() then
-    return nil, "git not available"
-  end
-
-  local new_worktree = resolve_worktree_path(cwd, worktree_path)
-
-  if path.is_directory(new_worktree) then
-    return nil, "Worktree already exists"
-  end
-
-  local fetch_cmd = {
-    "git",
-    "fetch",
-    "origin",
-    "+refs/heads/*:refs/remotes/origin/*",
-  }
-  local result = vim.system(fetch_cmd, { cwd = cwd, text = true }):wait()
-  if result.code ~= 0 then
-    return nil, "git fetch failed: " .. vim.trim(result.stderr or "")
-  end
-
-  local default_branch = M.get_default_branch(cwd)
-  local git_cmd = { "git", "worktree", "add", "--detach", worktree_path }
-  if default_branch then
-    table.insert(git_cmd, "origin/" .. default_branch)
-  end
-
-  result = vim.system(git_cmd, { cwd = cwd, text = true }):wait()
-
-  vim.wait(3000, function()
-    return path.is_directory(new_worktree)
-  end)
-
-  if not path.is_directory(new_worktree) then
-    return nil, (result.stderr and result.stderr ~= "" and vim.trim(result.stderr)) or "Failed to add worktree"
-  end
-
-  return new_worktree, nil
-end
-
----@param worktree_path string
----@param branch string
-function M.worktree_assign_branch(worktree_path, branch)
-  if not ensure_git() then
-    return nil, "git not available"
-  end
-
-  local result = vim.system({ "git", "switch", "-c", branch }, { cwd = worktree_path, text = true }):wait()
-  if result.code ~= 0 then
-    result = vim.system({ "git", "checkout", "-b", branch }, { cwd = worktree_path, text = true }):wait()
+---@return string?, string?
+function M.sap_root()
+  local result, err = run_sap({ "root" })
+  if err or not result then
+    return nil, err
   end
 
   if result.code ~= 0 then
-    return nil, (result.stderr and result.stderr ~= "" and vim.trim(result.stderr)) or "Failed to assign branch"
+    return nil, extract_error(result, "Not in a sap worktree repository")
   end
 
-  return branch, nil
+  local root = vim.trim(result.stdout or "")
+  if root == "" then
+    return nil, "Failed to determine sap root"
+  end
+
+  return root, nil
 end
 
 ---@return Worktree[]
 function M.worktree_list()
-  if not ensure_git() then
+  local result, err = run_sap({ "list", "--json" })
+  if err or not result or result.code ~= 0 or not result.stdout then
     return {}
   end
 
-  local result = vim.system({ "git", "worktree", "list", "--porcelain" }, { text = true }):wait()
-  if result.code ~= 0 or not result.stdout then
+  local ok, decoded = pcall(vim.json.decode, result.stdout)
+  if not ok or type(decoded) ~= "table" then
     return {}
   end
 
-  local output = result.stdout
-  local entries = vim.split(output or "", "\n\n", { trimempty = true })
   local max_name_length = 0
   local max_branch_length = 0
   local wrapper_length = 2
@@ -273,20 +96,21 @@ function M.worktree_list()
   ---@type Worktree[]
   local worktrees = {}
 
-  for _, entry in ipairs(entries) do
-    local worktree = Worktree.from_entry(entry)
+  for _, entry in ipairs(decoded) do
+    if type(entry) == "table" then
+      local worktree = Worktree.from_sap(entry)
 
-    if not worktree.bare then
-      max_name_length = math.max(max_name_length, #worktree.name)
-      if worktree.detached then
-        max_branch_length = math.max(max_branch_length, #"detached HEAD")
+      if not worktree.bare then
+        max_name_length = math.max(max_name_length, #worktree.name)
+        if worktree.detached then
+          max_branch_length = math.max(max_branch_length, #"detached HEAD")
+        elseif worktree.branch then
+          max_branch_length = math.max(max_branch_length, #worktree.branch)
+        end
       end
-      if worktree.branch then
-        max_branch_length = math.max(max_branch_length, #worktree.branch)
-      end
+
+      table.insert(worktrees, worktree)
     end
-
-    table.insert(worktrees, worktree)
   end
 
   for _, worktree in ipairs(worktrees) do
@@ -296,74 +120,157 @@ function M.worktree_list()
   return worktrees
 end
 
----@param cwd string
----@param worktree_path string
----@param branch string?
-function M.worktree_add(cwd, worktree_path, branch)
-  if not ensure_git() then
-    return nil, "git not available"
-  end
+---@return Worktree[]
+function M.get_worktrees()
+  local all_worktrees = M.worktree_list()
+  local worktrees = {}
 
-  local new_worktree = resolve_worktree_path(cwd, worktree_path)
-
-  if path.is_directory(new_worktree) then
-    return nil, "Worktree already exists"
-  end
-
-  local fetch_cmd = { "git", "fetch", "origin", "+refs/heads/*:refs/remotes/origin/*" }
-  local result = vim.system(fetch_cmd, { cwd = cwd, text = true }):wait()
-
-  if result.code ~= 0 then
-    return nil, "git fetch failed: " .. vim.trim(result.stderr or "")
-  end
-
-  local new_branch = branch or worktree_path
-
-  local base_branch
-  if M.remote_branch_exists(cwd, new_branch) then
-    base_branch = "origin/" .. new_branch
-  else
-    local default_branch = M.get_default_branch(cwd)
-    if default_branch then
-      base_branch = "origin/" .. default_branch
+  for _, worktree in ipairs(all_worktrees) do
+    if not worktree.bare then
+      table.insert(worktrees, worktree)
     end
   end
 
-  local git_cmd = { "git", "worktree", "add", "-b", new_branch, worktree_path }
-
-  if base_branch then
-    table.insert(git_cmd, base_branch)
-  end
-
-  result = vim.system(git_cmd, { cwd = cwd, text = true }):wait()
-
-  if result.code ~= 0 and result.stderr and result.stderr:find("already exists", 1, true) then
-    local worktrees = M.worktree_list()
-    for _, worktree in ipairs(worktrees) do
-      if worktree.branch == new_branch then
-        return nil, "Branch " .. new_branch .. " is already checked out in worktree at " .. worktree.path
-      end
-    end
-
-    result = vim.system({ "git", "worktree", "add", worktree_path, new_branch }, { cwd = cwd, text = true }):wait()
-  end
-
-  vim.wait(3000, function()
-    return path.is_directory(new_worktree)
+  table.sort(worktrees, function(a, b)
+    return a.name < b.name
   end)
 
-  if not path.is_directory(new_worktree) then
-    if vim.trim(result.stderr or "") ~= "" then
-      return nil, vim.trim(result.stderr)
-    end
+  return worktrees
+end
 
+---@class SapBranches
+---@field local_branches string[]
+---@field remote_branches string[]
+
+---@return SapBranches, string?
+function M.branches()
+  local empty = { local_branches = {}, remote_branches = {} }
+  local result, err = run_sap(
+    { "branches", "--json", "--fetch" },
+    { timeout = 10000, env = { GIT_TERMINAL_PROMPT = "0" } }
+  )
+  if err or not result then
+    return empty, err
+  end
+
+  if result.code ~= 0 then
+    result, err = run_sap({ "branches", "--json" })
+    if err or not result then
+      return empty, err
+    end
+  end
+
+  if result.code ~= 0 then
+    return empty, extract_error(result, "Failed to list branches")
+  end
+
+  local ok, decoded = pcall(vim.json.decode, result.stdout or "")
+  if not ok or type(decoded) ~= "table" then
+    return empty, "Failed to parse branches"
+  end
+
+  return {
+    local_branches = type(decoded["local"]) == "table" and decoded["local"] or {},
+    remote_branches = type(decoded.remote) == "table" and decoded.remote or {},
+  },
+    nil
+end
+
+---@return string?, string?
+function M.worktree_add_detached()
+  local result, err = run_sap({ "add", "-d", "--no-hooks", "-p" })
+  if err or not result then
+    return nil, err
+  end
+
+  if result.code ~= 0 then
+    return nil, extract_error(result, "Failed to add detached worktree")
+  end
+
+  local created = vim.trim(result.stdout or "")
+  if created == "" then
+    return nil, "Failed to add detached worktree"
+  end
+
+  return created, nil
+end
+
+---@param branch string
+---@return string?, string?
+function M.worktree_add_new(branch)
+  local valid_branch, validation_err = validate_arg(branch, "branch name")
+  if not valid_branch then
+    return nil, validation_err
+  end
+
+  local dir = valid_branch:gsub("/", "-")
+
+  local result, err = run_sap({ "add", "-b", valid_branch, dir, "--no-hooks", "-p" })
+  if err or not result then
+    return nil, err
+  end
+
+  if result.code ~= 0 then
+    return nil, extract_error(result, "Failed to add worktree")
+  end
+
+  local created = vim.trim(result.stdout or "")
+  if created == "" then
     return nil, "Failed to add worktree"
   end
 
-  return new_worktree, nil
+  return created, nil
+end
+
+---@param branch string
+---@return string?, string?
+function M.worktree_add_existing(branch)
+  local valid_branch, validation_err = validate_arg(branch, "branch name")
+  if not valid_branch then
+    return nil, validation_err
+  end
+
+  local result, err = run_sap({ "add", "-e", valid_branch, "--no-hooks", "-p" })
+  if err or not result then
+    return nil, err
+  end
+
+  if result.code ~= 0 then
+    return nil, extract_error(result, "Failed to add worktree")
+  end
+
+  local created = vim.trim(result.stdout or "")
+  if created == "" then
+    return nil, "Failed to add worktree"
+  end
+
+  return created, nil
+end
+
+---@param branch string
+---@param cwd? string
+---@return string?, string?
+function M.worktree_assign_branch(branch, cwd)
+  local valid_branch, validation_err = validate_arg(branch, "branch name")
+  if not valid_branch then
+    return nil, validation_err
+  end
+
+  local opts = cwd and { cwd = cwd } or nil
+  local result, err = run_sap({ "branch", valid_branch }, opts)
+  if err or not result then
+    return nil, err
+  end
+
+  if result.code ~= 0 then
+    return nil, extract_error(result, "Failed to assign branch")
+  end
+
+  return valid_branch, nil
 end
 
 ---@param worktree Worktree
+---@return Worktree?, string?
 function M.worktree_switch(worktree)
   if worktree.prunable then
     return nil, "Can't switch to prunable worktree"
@@ -385,20 +292,16 @@ function M.worktree_switch(worktree)
     return nil, "Failed to switch to worktree"
   end
 
-  return worktree
+  return worktree, nil
 end
 
 ---@param worktree Worktree
----@return Worktree?
----@return string?
+---@return Worktree?, string?
 function M.worktree_remove(worktree)
-  if not ensure_git() then
-    return nil, "git not available"
+  if not ensure_sap() then
+    return nil, "sap not available"
   end
 
-  if not path.is_directory(worktree.path) then
-    return nil, "Worktree does not exist"
-  end
   if worktree.locked then
     return nil, "Can't remove locked worktree"
   end
@@ -406,50 +309,45 @@ function M.worktree_remove(worktree)
     return nil, "Can't remove active worktree"
   end
 
-  vim.system({ "git", "worktree", "remove", worktree.path }):wait()
+  local name, validation_err = validate_arg(worktree.name, "worktree name")
+  if not name then
+    return nil, validation_err
+  end
 
-  if path.is_directory(worktree.path) then
+  local result, err = run_sap({ "remove", name })
+  if err or not result then
+    return nil, err
+  end
+
+  if result.code == 0 then
+    return worktree, nil
+  end
+
+  local error_msg = extract_error(result, "Failed to remove worktree")
+  if error_msg:find("worktree has uncommitted changes", 1, true) then
     local choice =
       vim.fn.confirm("Worktree contains modified or untracked files, use --force to delete it?", "&Yes\n&No", 2)
-    if choice == 1 then
-      vim.system({ "git", "worktree", "remove", "--force", worktree.path }):wait()
+    if choice ~= 1 then
+      return nil, "Worktree removal cancelled"
     end
+
+    local force_result, force_err = run_sap({ "remove", name, "-f" })
+    if force_err or not force_result then
+      return nil, force_err
+    end
+
+    if force_result.code == 0 then
+      return worktree, nil
+    end
+
+    return nil, extract_error(force_result, "Failed to remove worktree")
   end
 
-  if path.is_directory(worktree.path) then
-    return nil, "Failed to remove worktree"
-  end
-
-  return worktree
-end
-
-function M.get_worktrees()
-  local worktrees = M.worktree_list()
-
-  table.remove(worktrees, 1)
-  table.sort(worktrees, function(a, b)
-    return a.name < b.name
-  end)
-
-  return worktrees
+  return nil, error_msg
 end
 
 ---@param worktrees Worktree[]
-function M.get_bare_worktree(worktrees)
-  if #worktrees == 1 then
-    return worktrees[1]
-  end
-
-  for _, worktree in ipairs(worktrees) do
-    if worktree.bare then
-      return worktree
-    end
-  end
-
-  return nil
-end
-
----@param worktrees Worktree[]
+---@return Worktree?
 function M.get_active_worktree(worktrees)
   for _, worktree in ipairs(worktrees) do
     if worktree:is_active() then
